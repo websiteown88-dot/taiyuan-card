@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>太苑療癒抽卡 示範版</title>
+<title>太苑療癒抽卡</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700;900&display=swap">
 <style>
 /* 版面：太苑靛藍夜色＋金箔細線；底部青海波，中央一張斜放的卡浮在金色水波上 */
@@ -206,7 +206,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
       <button class="btn gold hide" id="ticketBtn">查看我的獎券</button>
     </div>
   </div>
-  <div class="foot"><a href="#" data-terms>活動辦法</a> · <b style="color:#b8483a">示範版</b> · <a href="#" id="resetBtn">清除紀錄重抽</a></div>
+  <div class="foot"><a href="#" data-terms>活動辦法</a></div>
 </div>
 
 <!-- 開場 -->
@@ -262,6 +262,7 @@ const CONFIG = {
   grandProb: 5/5000,     // 頭獎機率（不顯示在畫面上）
   grandTotal: 5,         // 頭獎份數（正式版由後台控管）
   lineUrl: 'https://lin.ee/UHnjbpE',   // 太苑官方 LINE
+  api: 'https://script.google.com/macros/s/AKfycbwr5lnF1aV1WUCFq_nTZDz2OAYN7URvlVLS0IhlF8_iYwLjeRirjzMiZHyitCiBfgojvg/exec',        // 後台（Apps Script /exec）；空白＝只存在手機（示範／測試版）
   validDays: 30,         // 獎券使用期限（天）
   holdMs: 1800,          // 按住多久開卡（毫秒）
   massages: [
@@ -284,12 +285,14 @@ const CONFIG = {
 /* ========================== */
 
 const $=s=>document.querySelector(s);
-const KEY='taiyuanGacha_test';
+const KEY='taiyuanGacha_v1';
 let S; try{ S=JSON.parse(localStorage.getItem(KEY)) }catch(e){}
 S=S||{phones:{},cur:''};
 const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(S)) }catch(e){} };
 const ymd=d=>d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate();
 const mask=p=>p.slice(0,4)+'***'+p.slice(-3);
+async function api(body,tries=3){ for(let i=0;i<tries;i++){ try{ const r=await fetch(CONFIG.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}); const j=await r.json(); if(j.ok||j.err!=='busy'||i===tries-1) return j }catch(e){ if(i===tries-1) return {ok:false,err:'net'} } await new Promise(r=>setTimeout(r,800*(i+1))) } }
+const NETMSG={net:'網路不穩，請再試一次',busy:'目前人數較多，請再試一次',closed:'活動已結束，謝謝參與'};
 
 /* ---------- 按摩插畫（米金線條） ---------- */
 const C='#f3dcae', C2='#e8cf98';
@@ -426,7 +429,8 @@ function tick(t){ const dt=last?t-last:16; last=t;
 function startHold(e){ e.preventDefault(); if(busy) return;
   if(!S.cur){ $('#intro').classList.remove('hide'); return }
   if(S.phones[S.cur]){ say('這支手機已經抽過囉','每支手機號碼限抽一次'); return }
-  if(!S.pending){ S.pending=pickResult(); save() }      // 一按下就決定結果，重新整理也不會變
+  if(CONFIG.api){ if(!S.pendingRec&&!playP) doPlay() }
+  else if(!S.pending){ S.pending=pickResult(); save() }      // 一按下就決定結果，重新整理也不會變
   if(ac().resume) ac().resume(); holding=true; if(!running){ running=true; last=0; requestAnimationFrame(tick) } }
 egg.addEventListener('pointerdown',startHold);
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>egg.addEventListener(ev,()=>holding=false));
@@ -442,11 +446,23 @@ function showCard(id,animate){ const c=cardOf(id), g=id==='grand', card=$('#card
   egg.classList.add('burst');
   if(animate){ card.classList.add('show') } else { card.style.opacity=1; card.style.transform='translateZ(1px)'; egg.style.display='none' }
   $('#rays').classList.add('on'); $('#ticketBtn').classList.remove('hide') }
+/* 後台抽卡：按下去就送出，結果由後台決定 */
+let playP=null;
+function resetHold(){ busy=false; holding=false; prog=0; setStage(0); egg.classList.remove('s1','s2','s3') }
+function doPlay(){ const ph=S.cur;
+  playP=api({action:'play',phone:ph}).then(j=>{
+    if(j&&j.ok&&j.rec){ if(j.played){ S.phones[ph]=j.rec; S.pending=null; S.pendingRec=null; save(); resetHold(); busy=true; showCard(j.rec.id,false); say('這支手機已經抽過囉','每支手機號碼限抽一次，點「查看我的獎券」看你的獎項') }
+      else { S.pendingRec=j.rec; S.pending=j.rec.id; save() } }
+    else { resetHold(); say(NETMSG[j&&j.err]||'抽卡沒有成功','請再按住卡牌一次') }
+  }).finally(()=>{ playP=null }); return playP }
 function burst(){ busy=true; holding=false;
-  const id=S.pending||pickResult(), g=id==='grand';
-  const code='TY-'+Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('')+(g?'-500':'');
-  const at=new Date(), exp=new Date(at); exp.setDate(exp.getDate()+CONFIG.validDays);
-  S.phones[S.cur]={id,code,at:at.toISOString(),exp:exp.toISOString()}; S.pending=null; save();
+  if(CONFIG.api&&!S.pendingRec){ if(S.phones[S.cur]) return; say('金光凝聚中…','連線中，請稍候'); (playP||doPlay()).then(()=>{ if(S.pendingRec) burst() }); return }
+  let id, code, at, exp;
+  if(CONFIG.api){ const r=S.pendingRec; id=r.id; code=r.code; at=new Date(r.at); exp=new Date(r.exp) }
+  else { id=S.pending||pickResult(); code='TY-'+Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random()*32)]).join('')+(id==='grand'?'-500':'');
+    at=new Date(); exp=new Date(at); exp.setDate(exp.getDate()+CONFIG.validDays) }
+  const g=id==='grand';
+  S.phones[S.cur]={id,code,at:at.toISOString(),exp:exp.toISOString()}; S.pending=null; S.pendingRec=null; save();
   const [x,y]=center();
   flash(g?.95:.85,g?900:650); sfx.reveal(g); buzz(g?[80,40,80,40,240]:[60,30,120]);
   petals(x,y,g?160:80,g); motes(x,y,30,120);
@@ -479,7 +495,13 @@ $('#phoneIn').addEventListener('input',()=>$('#err').textContent='');
 $('#startBtn').onclick=()=>{ const ph=$('#phoneIn').value.replace(/\D/g,'');
   if(!/^09\d{8}$/.test(ph)) return $('#err').textContent='請輸入正確的手機號碼（09 開頭共 10 碼）';
   if(ac().resume) ac().resume();
-  S.cur=ph; save(); enter() };
+  if(!CONFIG.api){ S.cur=ph; save(); return enter() }
+  const b=$('#startBtn'), t=b.textContent; b.disabled=true; b.textContent='確認中…';
+  api({action:'check',phone:ph}).then(j=>{ b.disabled=false; b.textContent=t;
+    if(!j||!j.ok) return $('#err').textContent=NETMSG[j&&j.err]||'連線失敗，請再試一次';
+    if(S.cur!==ph){ S.pending=null; S.pendingRec=null }
+    if(j.played) S.phones[ph]=j.rec; else delete S.phones[ph];
+    S.cur=ph; save(); enter() }) };
 function enter(){ $('#intro').classList.add('hide');
   const r=S.phones[S.cur];
   if(r){ busy=true; showCard(r.id,false); say('這支手機已經抽過囉','每支手機號碼限抽一次，點「查看我的獎券」看你的獎項') }
@@ -497,16 +519,6 @@ function enter(){ $('#intro').classList.add('hide');
     sh.style.transform=`translateX(${(-cx2*14-6).toFixed(1)}px)`;
     requestAnimationFrame(f) })(0); })();
 
-
-/* 測試版工具 */
-function resetAll(e){ if(e) e.preventDefault(); try{ localStorage.removeItem(KEY) }catch(_){ } location.reload() }
-function grandCheat(){ if(location.hash==='#grand'){ S.pending='grand'; save(); try{ history.replaceState(null,'',location.pathname+location.search) }catch(_){ } } }
-grandCheat(); addEventListener('hashchange',grandCheat);
-document.getElementById('resetBtn').onclick=resetAll;
-{ const b=document.createElement('button'); b.className='btn'; b.id='againBtn'; b.textContent='再玩一次';
-  b.style.cssText='background:transparent;color:#f4dfb0;box-shadow:0 0 0 1px #d9b56c99 inset'; b.onclick=resetAll;
-  document.querySelector('.btns').appendChild(b); b.classList.add('hide');
-  new MutationObserver(()=>b.classList.toggle('hide',document.getElementById('ticketBtn').classList.contains('hide'))).observe(document.getElementById('ticketBtn'),{attributes:true}); }
 
 if(S.cur) enter();
 </script>
