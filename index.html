@@ -83,7 +83,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .seal{position:absolute;right:16px;top:40px;width:22px;padding:4px 0;background:var(--seal);color:#fbe9d6;font-family:var(--serif);font-weight:900;font-size:11px;line-height:1.15;text-align:center;border-radius:3px;transform:rotate(-6deg);box-shadow:0 0 0 1px #fbe9d655 inset;opacity:.92;z-index:2}
 .card .nm{font-family:var(--serif);font-size:25px;font-weight:900;letter-spacing:7px;padding-left:7px;background:linear-gradient(180deg,#fff3d6 10%,#e7c47a 60%,#b48b3d);-webkit-background-clip:text;background-clip:text;color:transparent}
 .card .nm.long{font-size:19px;letter-spacing:2px;padding-left:2px;white-space:nowrap}
-.card .ds{font-family:var(--serif);font-size:11px;color:#c9cfe4;margin:3px 0 10px;letter-spacing:2px}
+.card .nm{margin-bottom:12px}
 .card .prize{width:calc(100% + 32px);margin:0 -16px;padding:9px 10px 12px;background:var(--foil);color:#1f2849;text-align:center;font-family:var(--serif);font-weight:900;font-size:13.5px;letter-spacing:2px;position:relative;z-index:1}
 .card .prize small{display:block;font-family:var(--sans);font-weight:600;font-size:10px;color:#4b3a16;letter-spacing:1px;margin-top:1px}
 .card .gloss{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:linear-gradient(115deg,transparent calc(var(--mx)*100% - 35%),#ffffff36 calc(var(--mx)*100% - 4%),transparent calc(var(--mx)*100% + 30%))}
@@ -92,7 +92,6 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .card.grand .tag{border-color:#7a5a1c;color:#5a3d0c}
 .card.grand .en{color:#7a5a1c}
 .card.grand .nm{background:linear-gradient(180deg,#b8483a,#7d2318);-webkit-background-clip:text;background-clip:text}
-.card.grand .ds{color:#6b5323}
 .card.grand .prize{background:linear-gradient(100deg,#7d2318,#b8483a 45%,#922b20);color:#fbe9d6}
 .card.grand .prize small{color:#f4dfb0}
 .card .holo{position:absolute;inset:0;pointer-events:none;opacity:0;mix-blend-mode:color-dodge;background:repeating-linear-gradient(calc(110deg + var(--mx)*40deg),#ff5f6d22 0 8%,#ffc37122 8% 16%,#47e6b822 16% 24%,#5aa9ff22 24% 32%,#c77dff22 32% 40%);background-size:200% 200%;background-position:calc(var(--mx)*100%) 50%}
@@ -190,7 +189,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px}
         <div class="card" id="card">
           <div class="cframe"></div><div class="top"><div class="tag" id="cTag"></div><div class="en" id="cEn"></div></div><div class="seal">太<br>苑</div>
           <div class="art" id="cArt"></div>
-          <div class="nm" id="cNm"></div><div class="ds" id="cDs"></div>
+          <div class="nm" id="cNm"></div>
           <div class="prize" id="cPrize"></div>
           <div class="holo"></div><div class="gloss"></div>
         </div>
@@ -266,13 +265,13 @@ const CONFIG = {
   validDays: 30,         // 獎券使用期限（天）
   holdMs: 1800,          // 按住多久開卡（毫秒）
   massages: [
-    {id:'neck',   name:'肩頸舒壓', en:'NECK CARE', desc:'放下一整天的緊繃'},
-    {id:'acu',    name:'指壓舒筋', en:'ACUPRESSURE',     desc:'一指一穴，找回輕盈'},
-    {id:'oil',    name:'精油油壓', en:'AROMA OIL',       desc:'溫潤流動，身心放鬆'},
-    {id:'foot',   name:'腳底按摩', en:'REFLEXOLOGY',     desc:'從腳底暖到心裡'},
-    {id:'stone',  name:'溫石舒緩', en:'WARM STONE',      desc:'溫熱沉靜，好好休息'},
+    {id:'neck',   name:'肩頸舒壓', en:'NECK CARE'},
+    {id:'acu',    name:'指壓舒筋', en:'ACUPRESSURE'},
+    {id:'oil',    name:'精油油壓', en:'AROMA OIL'},
+    {id:'foot',   name:'腳底按摩', en:'REFLEXOLOGY'},
+    {id:'stone',  name:'溫石舒緩', en:'WARM STONE'},
   ],
-  grand: {id:'grand', name:'頭獎', en:'GRAND PRIZE', desc:'7-ELEVEN 商品卡'},
+  grand: {id:'grand', name:'頭獎', en:'GRAND PRIZE'},
   terms: [
     '每支手機號碼限抽卡一次。',
     '抽中「10 分鐘肩頸按摩」者，請將抽卡結果截圖傳至太苑官方 LINE 預約時間，並於抽卡後 {days} 天內使用。',
@@ -439,7 +438,7 @@ egg.addEventListener('contextmenu',e=>e.preventDefault());
 function showCard(id,animate){ const c=cardOf(id), g=id==='grand', card=$('#card');
   card.className='card'+(g?' grand':''); card.querySelector('.cframe').style.color=g?'#7a5a1c':'#f4dfb0';
   $('#cTag').textContent=g?'頭獎':''; $('#cTag').style.visibility=g?'visible':'hidden'; $('#cEn').textContent=c.en; $('#cArt').innerHTML=ART[id]();
-  $('#cNm').textContent=g?'7-11 禮券':'10分鐘肩頸按摩'; $('#cNm').classList.toggle('long',!g); $('#cDs').textContent=c.desc;
+  $('#cNm').textContent=g?'7-11 禮券':'10分鐘肩頸按摩'; $('#cNm').classList.toggle('long',!g);
   $('#cPrize').innerHTML=g?'頭獎・7-11 禮券 $500<small>全台 7-ELEVEN 門市適用</small>':'截圖傳官方 LINE 約時間<small>傳到太苑官方 LINE，直接預約</small>';
   $('#eggWrap').style.setProperty('--edge', g?'linear-gradient(90deg,#fff3cf,#b68a3a 45%,#e7c27a)':'linear-gradient(90deg,#f4dfb0,#9c7630 45%,#d9b56c)');
   $('#rays').style.setProperty('--rc', g?'#f2c14e':'#e8cf98');
