@@ -186,6 +186,14 @@ h2.cov{line-height:1.2;letter-spacing:3px;padding-left:3px;margin:8px 0 0;font-s
 .tk-rows div{display:flex;flex-direction:column;align-items:center;gap:2px}
 .tk-rows span{font-size:11px;color:#8a7a55;letter-spacing:1px}
 .tk-rows b{font-size:13.5px;color:var(--ink)}
+.keep{border-radius:14px;overflow:hidden;background:#fdf8ee;color:#1f2849;text-align:left;box-shadow:0 0 0 2px #f4dfb0}
+.kh{display:flex;align-items:center;justify-content:center;gap:9px;padding:10px;background:var(--seal);color:#fff;font-weight:800;font-size:17px;letter-spacing:1px}
+.kh svg{width:25px;height:25px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;animation:kp 1.3s ease-in-out infinite}
+@keyframes kp{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
+.kw{padding:10px 14px 12px;font-size:15px;line-height:1.45}.kw>b{display:block;font-size:12.5px;color:#8a6a2c;letter-spacing:1px;margin-bottom:3px}
+.kw div{display:flex;align-items:flex-start;gap:9px;margin-top:5px;font-weight:600}.kw i{flex:none;width:21px;height:21px;border-radius:50%;background:#2c3760;color:#f4dfb0;font:700 13px/21px Arial,sans-serif;text-align:center}
+.kw em{font-style:normal}.kw strong{color:var(--seal);font-weight:800}
+#tkClose:disabled{opacity:.55}
 .lineBtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;padding:13px 16px;border-radius:99px;background:#06c755;color:#fff;font-weight:800;font-size:15px;letter-spacing:1px;text-decoration:none;box-shadow:0 8px 20px #06c75540}
 .lineBtn svg{width:22px;height:22px}
 .lineBtn:focus-visible{outline:2px solid #f4dfb0;outline-offset:3px}
@@ -279,7 +287,12 @@ h2.cov{line-height:1.2;letter-spacing:3px;padding-left:3px;margin:8px 0 0;font-s
         <div><span>使用期限</span><b id="tkExp"></b></div>
       </div>
     </div>
-    <p id="tkTip"></p>
+    <div class="keep" id="tkKeep">
+      <div class="kh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg>請先截圖保存這個畫面</div>
+      <div class="kw"><b>領取方式（擇一）</b>
+        <div><i>1</i><span>截圖傳到太苑官方 LINE <em id="tkWay"></em></span></div>
+        <div><i>2</i><span>到太苑現場，報<strong>手機號碼</strong>核對</span></div></div>
+    </div>
     <a class="lineBtn" id="lineBtn" href="https://lin.ee/UHnjbpE" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.9-3.5 8-6C21.4 14.3 22 12.7 22 11c0-4.4-4.5-8-10-8z"/></svg>傳到太苑官方 LINE 預約</a>
     <button class="btn" style="width:100%;margin-top:10px;background:transparent;color:#f4dfb0;box-shadow:0 0 0 1px #d9b56c99 inset" id="tkClose">好的</button>
   </div>
@@ -295,6 +308,7 @@ const CONFIG = {
   lineUrl: 'https://lin.ee/UHnjbpE',   // 太苑官方 LINE
   api: '',        // 後台（Apps Script /exec）；空白＝只存在手機（示範／測試版）
   validDays: 30,         // 獎券使用期限（天）
+  keepSec: 8,            // 抽中後獎券至少停留幾秒才能關（提醒截圖）
   holdMs: 1800,          // 按住多久開卡（毫秒）
   massages: [            // 卡面圖式（獎項都一樣），平均輪流出現
     {id:'neck',  name:'肩頸背影', en:'NECK & SHOULDER'},
@@ -306,7 +320,7 @@ const CONFIG = {
     '每支手機號碼限抽卡一次。',
     '抽中「10 分鐘肩頸按摩」者，請將抽卡結果截圖傳至太苑官方 LINE 預約時間，並於抽卡後 {days} 天內使用。',
     '7-11 限量禮券 $1,000、$500，數量有限，送完為止。',
-    '到店時請出示獎券畫面，由櫃檯核對手機末 3 碼；每張獎券限使用一次。',
+    '到店時請出示獎券截圖，或報抽卡時登記的手機號碼，由櫃檯核對；每張獎券限使用一次。',
     '獎項不得折換現金、找零或轉讓。',
     '如以不正當方式參加，主辦單位有權取消資格；主辦單位保留活動修改與解釋之權利。',
   ],
@@ -455,11 +469,12 @@ function burst(){ busy=true; holding=false;
   petals(x,y,g?160:80,g); motes(x,y,30,120);
   egg.classList.remove('s1','s2','s3');
   setTimeout(()=>showCard(id,true),150);
-  setTimeout(()=>{ say(g?`恭喜抽中 7-11 禮券 ${g.amt}`:'恭喜獲得 10 分鐘肩頸按摩', g?'截圖後傳到太苑官方 LINE 領取禮券':'截圖後點「查看我的獎券」傳到官方 LINE 約時間'); if(g) setTimeout(()=>petals(innerWidth/2,-10,120,true),400) },1000);
-  setTimeout(openTicket,3400) }
+  setTimeout(()=>{ say(g?`恭喜抽中 7-11 禮券 ${g.amt}`:'恭喜獲得 10 分鐘肩頸按摩', '獎券馬上出現，請記得截圖保存'); if(g) setTimeout(()=>petals(innerWidth/2,-10,120,true),400) },1000);
+  setTimeout(()=>openTicket(true),4200) }
 
 /* ---------- 獎券 ---------- */
-function openTicket(){ const r=S.phones[S.cur];
+let keepT=0;
+function openTicket(fresh){ const r=S.phones[S.cur];
   if(!r){ say('還沒有獎券','輸入手機號碼並抽卡後就會出現'); if(!S.cur) $('#intro').classList.remove('hide'); return }
   const g=giftOf(r.id);
   $('#ticket').className='ticket'+(g?' grand':'');
@@ -467,11 +482,13 @@ function openTicket(){ const r=S.phones[S.cur];
   $('#tkPrize').textContent=g?`7-11 禮券 ${g.amt}`:'10 分鐘肩頸按摩';
   $('#tkCode').textContent=r.code; $('#tkPhone').textContent=mask(S.cur);
   $('#tkAt').textContent=ymd(new Date(r.at)); $('#tkExp').textContent=ymd(new Date(r.exp));
-  $('#tkTip').innerHTML=g?'請截圖此畫面，傳到<b style="color:#f4dfb0">太苑官方 LINE</b>，<br>依指示領取禮券。':'請截圖此畫面，傳到<b style="color:#f4dfb0">太苑官方 LINE</b><br>直接約時間，到店核對手機末 3 碼即可使用。';
+  $('#tkWay').textContent=g?'預約領取':'預約時間';
+  const b=$('#tkClose'); clearInterval(keepT); b.disabled=false; b.textContent='好的';
+  if(fresh===true){ let n=CONFIG.keepSec; const t=()=>{ b.disabled=n>0; b.textContent=n>0?`請先截圖（${n}）`:'我已截圖，關閉'; if(n--<=0) clearInterval(keepT) }; t(); keepT=setInterval(t,1000) }
   $('#tkModal').classList.remove('hide') }
 document.getElementById('lineBtn').href=CONFIG.lineUrl;
-$('#ticketBtn').onclick=openTicket; $('#myBtn').onclick=openTicket;
-$('#tkClose').onclick=()=>$('#tkModal').classList.add('hide');
+$('#ticketBtn').onclick=()=>openTicket(); $('#myBtn').onclick=()=>openTicket();
+$('#tkClose').onclick=()=>{ $('#tkModal').classList.add('hide'); say('獎券已保存','截圖傳官方 LINE，或到太苑現場報手機號碼核對') };
 
 /* ---------- 開場 ---------- */
 $('#termsList').innerHTML=CONFIG.terms.map(t=>`<li>${t.replace('{days}',CONFIG.validDays)}</li>`).join('');
